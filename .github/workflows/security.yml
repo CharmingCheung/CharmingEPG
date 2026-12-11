@@ -22,7 +22,7 @@ jobs:
           docker run --rm charming-epg:security python -c 'import sys, ssl, pyexpat, importlib.metadata as m; from curl_cffi import Curl; print(sys.version); print(open("/etc/os-release").read()); print(ssl.OPENSSL_VERSION, pyexpat.EXPAT_VERSION, Curl().version()); print(sorted((d.metadata["Name"], d.version) for d in m.distributions()))'
       - name: Audit installed production Python packages
         run: |
-          docker run --rm charming-epg:security sh -c 'python -m venv /tmp/audit && /tmp/audit/bin/pip install pip-audit==2.10.1 && /tmp/audit/bin/pip-audit --path /usr/local/lib/python3.12/site-packages'
+          docker run --rm charming-epg:security sh -c 'site_packages=$(python -c '"'"'import sysconfig; print(sysconfig.get_path("purelib"))'"'"') && test -d "$site_packages" && python -m venv /tmp/audit && /tmp/audit/bin/pip install pip-audit==2.10.1 && /tmp/audit/bin/pip-audit --path "$site_packages"'
       - name: Scan OS and application dependencies for high and critical vulnerabilities
         run: |
           docker save charming-epg:security -o /tmp/charming-epg.tar
@@ -31,4 +31,4 @@ jobs:
           docker run --rm -v /tmp/charming-epg.tar:/scan/image.tar:ro -v /tmp/trivy-cache:/root/.cache/trivy aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c image --input /scan/image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
       - name: Run tests inside production image
         run: |
-          docker run --rm -v "$PWD/tests:/code/tests:ro" charming-epg:security sh -c 'python -m venv --system-site-packages /tmp/test && /tmp/test/bin/pip install "httpx~=0.28.1" && /tmp/test/bin/pip check && /tmp/test/bin/python -m unittest discover -s tests -v'
+          docker run --rm -v "$PWD/tests:/code/tests:ro" -v "$PWD/build_and_push.sh:/code/build_and_push.sh:ro" charming-epg:security sh -c 'python -m venv --system-site-packages /tmp/test && /tmp/test/bin/pip install "httpx~=0.28.1" && /tmp/test/bin/pip check && /tmp/test/bin/python -m unittest discover -s tests -v'
